@@ -7,6 +7,8 @@
 - [[STORY_DESIGN]]
 - [[ZONES_DESIGN]]
 - [[ASSET_SPEC]]
+  - [[Characters]]
+  - [[Monsters]]
 
 **진행 관리**
 - [[ROADMAP]]
