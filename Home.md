@@ -2,9 +2,8 @@
 
 > Electron 기반 데스크톱 육성/수집 RPG — 설계 문서 모음
 
-이 위키는 저장소 `docs/` 폴더의 설계 문서를 옮겨온 것입니다. 원본은 계속
-[`docs/`](https://github.com/oofy-sotry/arcana/tree/main/docs)에도 남아 있으며,
-앞으로 문서를 갱신할 때는 두 곳 중 한 곳을 기준으로 정하는 것을 권장합니다.
+이 위키가 프로젝트 설계 문서의 유일한 원본입니다. 저장소의 `docs/` 폴더는
+2026-08-28에 이곳으로 완전히 이관되어 삭제되었습니다.
 
 ---
 
@@ -15,6 +14,7 @@
 - **[[FACTION_SYSTEM]]** — 세력(Luxis/Noctis) 시스템 설계 + 실제 구현과의 차이 메모.
 - **[[STORY_DESIGN]]** — 스토리 설계 (Pokemon × Digimon × Yu-Gi-Oh 세계관, 5챕터 + 히든 엔딩).
 - **[[ZONES_DESIGN]]** — 사냥터 구역 설계 (70구역 = 7레벨대 × 10속성).
+- **[[ASSET_SPEC]]** — 그래픽 에셋 스펙. 필요한 이미지 전체 목록(927종)·규격·네이밍·아트 스타일 가이드.
 
 ## 🗺️ 진행 관리
 
@@ -39,6 +39,11 @@
 | 8 | 소환사 + 월드맵 | ✅ |
 
 상세 내용과 남은 작업 후보는 **[[ROADMAP]]** Phase 8 절, **[[GDD]]** 25장을 참조하세요.
+
+## 🎨 진행 중 — 그래픽 에셋 (남은 작업 1순위)
+
+게임에 그림이 하나도 없는 상태([[ASSET_SPEC]] 참조)라 지금 가장 먼저 채우는 중입니다.
+필요한 이미지 927종의 목록·규격·네이밍·아트 스타일 제안은 **[[ASSET_SPEC]]** 문서 참조.
 
 핵심 소스: [`src/`](https://github.com/oofy-sotry/arcana/tree/main/src) ·
 [`server/`](https://github.com/oofy-sotry/arcana/tree/main/server) ·

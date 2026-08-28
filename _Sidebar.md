@@ -6,6 +6,7 @@
 - [[FACTION_SYSTEM]]
 - [[STORY_DESIGN]]
 - [[ZONES_DESIGN]]
+- [[ASSET_SPEC]]
 
 **진행 관리**
 - [[ROADMAP]]
