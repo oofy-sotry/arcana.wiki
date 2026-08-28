@@ -3,6 +3,9 @@
 > [[Characters]]로 돌아가기 · [[ASSET_SPEC]] "Tier 4" 참조 — 91종×5단계=455장은
 > 손그림 우선순위가 아니라 개별 페이지 대신 **적용 공식**만 정리한다.
 
+> **📁 파일 저장 규칙:** PNG · 투명배경 · 256×256px · 정지 포즈 1컷 · 파일명 = `{종이름}_{0~4}.png`
+> (예: T2 91종 중 하나가 `steamdrax`라면 `steamdrax_0.png`~`steamdrax_4.png`) · 저장 위치 `assets/sprites/characters/`
+
 `characters.js`의 `_buildT2()`가 `HYBRID_TIER2_RESULTS`(91종)를 기반으로 자동
 생성한다. 각 종은 `attributes` 배열(3~4개 속성)과 `dominantAttr`(주도 속성) 또는
 균형(balanced) 여부를 갖고 있다. 실제로 그릴 때는 아래 공식을 기계적으로 적용한다.

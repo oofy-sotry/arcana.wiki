@@ -2,6 +2,8 @@
 
 > [[Characters]]로 돌아가기 · 혼합속성 공통 규칙: [[ASSET_SPEC]] "혼합 속성" 참조
 
+> **📁 파일 저장 규칙:** PNG · 투명배경 · 256×256px · 정지 포즈 1컷 · 파일명 = 위 표의 `id` + `.png` · 저장 위치 `assets/sprites/characters/`
+
 **주속성 어둠(`#6a0dad`) 기반 골격 + 부속성 불(`#e74c3c`) 포인트.** [[Character-Dark]]의
 그림자 골격에 [[Character-Fire]]의 화염을 얹되, 불꽃 자체를 검보라색으로 물들여
 "저주받은 화염"으로 표현.

@@ -2,6 +2,8 @@
 
 > [[Characters]]로 돌아가기 · 혼합속성 공통 규칙: [[ASSET_SPEC]] "혼합 속성" 참조
 
+> **📁 파일 저장 규칙:** PNG · 투명배경 · 256×256px · 정지 포즈 1컷 · 파일명 = 위 표의 `id` + `.png` · 저장 위치 `assets/sprites/characters/`
+
 **주속성 번개(`#f1c40f`) 기반 골격 + 부속성 물(`#3498db`) 포인트.** [[Character-Thunder]]의
 전류 무늬가 파도 모양으로 흐르는 디자인.
 

@@ -2,6 +2,8 @@
 
 > [[Characters]]로 돌아가기 · 혼합속성 공통 규칙: [[ASSET_SPEC]] "혼합 속성" 참조
 
+> **📁 파일 저장 규칙:** PNG · 투명배경 · 256×256px · 정지 포즈 1컷 · 파일명 = 위 표의 `id` + `.png` · 저장 위치 `assets/sprites/characters/`
+
 **주속성 땅(`#d35400`) 기반 골격 + 부속성 번개(`#f1c40f`) 포인트.** [[Character-Earth]]의
 골렘 갑옷 표면에 [[Character-Thunder]]의 전류 회로 문양이 흐른다.
 

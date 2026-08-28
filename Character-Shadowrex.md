@@ -2,6 +2,8 @@
 
 > [[Characters]]로 돌아가기 · 혼합속성 공통 규칙: [[ASSET_SPEC]] "혼합 속성" 참조
 
+> **📁 파일 저장 규칙:** PNG · 투명배경 · 256×256px · 정지 포즈 1컷 · 파일명 = 위 표의 `id` + `.png` · 저장 위치 `assets/sprites/characters/`
+
 **주속성 어둠(`#6a0dad`) 기반 골격 + 부속성 드래곤(`#ff6b35`) 포인트.** [[Character-Dark]]의
 그림자 실루엣 위에 [[Character-Dragon]]의 뿔·날개 구조를 얹은 형태.
 
