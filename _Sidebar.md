@@ -10,5 +10,6 @@
 
 **진행 관리**
 - [[ROADMAP]]
+- [[NEXT_STEPS]]
 - [[COMMIT_PLAN]]
 - [[COMMIT_RULES]]
