@@ -10,6 +10,9 @@
   - [[Characters]]
   - [[Monsters]]
 
+**로컬 생성 파이프라인**
+- [[PIXEL_ART_PIPELINE_SETUP]]
+
 **진행 관리**
 - [[ROADMAP]]
 - [[NEXT_STEPS]]
