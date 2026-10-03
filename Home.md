@@ -57,8 +57,9 @@
 
 에셋 제작과 별개로 진행할 코드 작업은 우선순위(P0~P3)별로 **[[NEXT_STEPS]]** 에 정리됨
 
-**진행 중:** 사냥 흐름 개편(조우 → 그 몬스터와 전투 → 자동 복귀, 턴 연출) — 백엔드 완료, 렌더러 남음 → **[[HUNTING_FLOW]]**
 — 장비 시스템 미작동 버그, 숲 맵 출구 버그, 소환사 스탯 미배선 등.
+
+**진행 중:** 사냥 흐름 개편(조우 → 그 몬스터와 전투 → 자동 복귀, 턴 연출) — 백엔드 완료, 렌더러 남음 → **[[HUNTING_FLOW]]**
 
 핵심 소스: [`src/`](https://github.com/oofy-sotry/arcana/tree/main/src) ·
 [`server/`](https://github.com/oofy-sotry/arcana/tree/main/server) ·
