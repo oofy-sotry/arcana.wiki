@@ -1,8 +1,8 @@
-# 사냥 흐름 개편 — 진행 현황 (2026-10-03)
+# 사냥 흐름 개편 — 완료 (2026-10-05, v0.2.3)
 
 > 사용자 플레이 피드백: "한 번 잡고 나가고, 이동하고, 싸우는 게 아니라 한 화면에서 계속 되는 것 같다."
 > 조사 결과 사냥 화면의 몬스터와 실제 전투가 서로 연결돼 있지 않았다. 아래 3가지를 모두 하기로 결정했다.
-> 백엔드와 배선은 끝났고, **렌더러(사냥 화면) 작업이 남아 있다.**
+> 백엔드·배선(2026-10-03)과 렌더러(2026-10-05)까지 모두 끝났고 **`win-client-v0.2.3`으로 배포했다.**
 
 ---
 
@@ -41,50 +41,26 @@
 
 ---
 
-## ⏳ 남은 작업 (렌더러) — 파일당 1커밋 원칙
+## ✅ 렌더러 (2026-10-05, 7커밋)
 
-### 1. `src/renderer/hunting/combatUI.js` — 턴 재생 연출
-- `async playBattle(result, { onTurn })` 추가
-  - `result.petMaxHp` / `result.monsterMaxHp`로 HP 바를 초기화한다.
-  - `result.log`의 각 항목을 `{ actor: 'pet'|'monster', damage, isCrit, dodged }` 순서대로 재생한다.
-  - 펫 턴은 적 HP를, 몬스터 턴은 내 HP를 깎는다. `onTurn(entry)`를 콜백해서 스프라이트 연출과 연결한다.
-- 턴 간격: `min(350ms, 4000ms / 턴 수)`. 턴이 많아도(최대 200) 4초 안에 끝나게 한다.
-- `showResult` 기존 동작은 유지한다(자동 사냥 등에서 사용).
+| 커밋 | 파일 | 내용 |
+|---|---|---|
+| `9338557` | `src/renderer/hunting/combatUI.js` | `playBattle(result, { onTurn })` — 턴 로그를 `min(350ms, 4000ms / 턴 수)` 간격으로 재생, 턴마다 HP 바 감소. 펫 반격(`counter`)도 몬스터 HP에 반영. 로그에 없는 지속 피해 때문에 어긋난 마지막 HP는 결과(won/lost)에 맞춤 |
+| `23e30af` | `src/renderer/hunting/monsterRenderer.js` | 충돌 콜백에 `sprite` 전달, `spawnMonster(data, {x, y})`, `removeMonster(sprite, { respawn: false })`, `flash(sprite)`, `floatText(x, y, text, color)` |
+| `8c56eef` | `src/renderer/hunting/hunting.js` | 사냥터: 부딪힌 몬스터 또는 Space로 반경 80px 안 가장 가까운 몬스터와 전투, 턴 연출(번쩍임·데미지 숫자·MISS·치명타 `!`), 전투 중 잠금, 이기면 제거·리스폰, 지면 펫 중앙 복귀 |
+| `d4120a0` | `src/renderer/hunting/index.html` | 조우 배너 `#encounter-banner`, 구역 라벨 `#zone-label` |
+| `a678170` | `src/renderer/hunting/index.html` | 잠긴(disabled) 버튼·선택창 흐리게 표시 |
+| `3d9daa1` | `src/renderer/hunting/hunting.js` | 조우 모드(`?zone=&monster=`): 배너, 구역·자동·탐사 숨김, 1마리 펫 앞 스폰(리스폰 없음), 전투 후 1.5초 뒤 자동 복귀, 도망 즉시 복귀, 에러 시 공격 버튼 숨김, 히든 스테이지는 "계속하기"를 누르면 복귀 |
+| `1c07e33` | `package.json` | version 0.2.3 |
 
-### 2. `src/renderer/hunting/monsterRenderer.js` — 몬스터 연출과 지정 스폰
-- `checkCollision`이 콜백에 `data`와 함께 **`sprite`**도 넘기게 한다. 그래야 그 몬스터를 제거할 수 있다.
-- `spawnMonster(data, { x, y })`: 위치를 지정할 수 있게 한다(조우 모드에서 펫 앞에 배치).
-- `flash(sprite)`: 피격 시 잠깐 빨갛게 틴트한다.
-- `floatText(x, y, text, color)`: 데미지 숫자가 떠오르다가 사라지게 한다.
-- 이긴 몬스터는 기존 `removeMonster(sprite)`로 제거한다(티어별 딜레이 후 리스폰).
+**설계에서 바뀐 점**
+- `mode`에 `'battle'`을 넣지 않고 별도 `inBattle` 플래그로 잠갔다. `mode`는 탐사 IPC에 그대로 넘어가는 값이기 때문이다.
+- `knockBack` 추가: 몬스터가 살아 있는 채로 전투가 끝나면(승부 안 남, 에너지 부족 에러 등) 펫을 48px 떼어놓는다. 겹친 채로 끝나면 곧바로 다시 충돌 전투가 나서 에너지가 연달아 빠지기 때문이다.
 
-### 3. `src/renderer/hunting/hunting.js` — 전투 흐름 (핵심)
-- 상태 추가: `mode`에 `'battle'`을 추가한다. 전투 중에는 펫 이동, 충돌, 버튼을 잠근다.
-- **사냥터 모드 (query 없음)**
-  - 몬스터와 충돌하면 그 몬스터와 자동으로 전투에 들어간다.
-  - 흐름: `manualBattle({ petId, zoneId, monsterId })` → `combatUI.playBattle` → 이기면 `removeMonster`, 지면 펫을 화면 중앙으로 되돌린다.
-  - Space나 공격 버튼: 반경 약 80px 안의 가장 가까운 몬스터와 전투한다. 없으면 `"몬스터에게 가까이 가세요"`를 안내한다.
-- **조우 모드 (`URLSearchParams`에 `zone` + `monster`)**
-  - 구역 선택, 자동 사냥 버튼, 탐사를 숨긴다. 상단에 `"야생의 ○○이(가) 나타났다!"`를 표시한다.
-  - 그 몬스터 1마리만 펫 앞에 스폰한다. 리스폰은 하지 않는다.
-  - 공격하면 전투 → 결과 표시 → **약 1.5초 뒤 `hunting.close()`로 자동 복귀**한다. 도망(Esc)은 즉시 복귀한다.
-  - 몬스터 정보: `hunting.zoneMonsters({ zoneId })`에서 id로 찾는다(이름, 속성, 보스 여부).
-  - 에너지 부족 등 에러가 나면 메시지를 보여주고 복귀 버튼만 남긴다.
-- 히든 스테이지 응답(`result.hiddenStage`)은 기존 오버레이 흐름을 유지한다.
-
-### 4. `src/renderer/hunting/index.html` — 필요하면
-- 조우 배너용 요소(`#encounter-banner`)를 추가한다. 숨길 요소에는 id가 이미 있다(`zone-select`, `btn-mode-auto`, `btn-mode-manual`, `btn-explore`).
-
-### 5. 검증 → 배포
-- **E2E 하네스로 실제 앱 검증** (방법은 아래 "검증 방법" 참고)
-  - 사냥터: 몬스터에 붙어 전투 → 이기면 그 스프라이트가 사라지는지, 리스폰되는지
-  - 조우: `hunting.open({ encounterTiers: [1,2,3] })` → 몬스터 1마리 → 공격 → 자동 복귀(URL이 `launcher/index.html`로 돌아오는지)
-  - 도망하면 즉시 복귀하는지
-  - 클라이언트 로그(`userData/logs/arcana.log`)에 `[error]`가 0건인지
-- 오프스크린 캡처로 연출 스크린샷을 확인한다.
-- `npm test` 통과 → `package.json` 0.2.3 커밋 → `npx electron-builder --win --x64` → push → `gh release create win-client-v0.2.3`
-
----
+**검증 (실제 Electron, 격리 세이브)**
+- 사냥터: 근처 몬스터 없음 안내 → 공격 → 전투 중 잠금 → 승리 → 그 스프라이트 제거 → 3마리로 리스폰. 충돌로도 전투 진입
+- 조우: `hunting.open({ encounterTiers: [1,2,3] })` → 배너·숨김·1마리·턴 연출 → 런처로 자동 복귀. 도망 → 즉시 복귀
+- `arcana.log`의 `[error]` 0건, 콘솔 에러 0건, `npm test` 90개 통과
 
 ## 검증 방법 (재사용)
 
@@ -103,6 +79,7 @@
 
 ## 미결정 / 보류
 
+- **야생 조우 밸런스**: 숲1 조우 tier가 `[1, 2, 3]`이라 시작 펫이 tier 3 몬스터(예: 기류 타이탄, HP 226)를 만나 한 턴 1 데미지를 주고 50을 받아 일방적으로 질 수 있다. `rollWildEncounter`가 펫 레벨이나 추천 구역을 반영하게 할지 결정이 필요하다.
 - 아이템 **"죽음 방지"**와 **"자동 부활"**: 펫이 더 이상 죽지 않아서 효과가 없어졌다. 다른 효과로 바꿀지 뺄지 결정이 필요하다.
 - 마을 건물 **문**: 장식뿐이고 내부 맵이 없다. 건물 용도(상점, 회복소, 길드 등)를 정해야 한다.
 - 구버전 Release(`win-client-v0.1.0`, `win-client-friends-v0.1.0`) 정리 여부
