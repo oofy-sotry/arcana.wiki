@@ -16,6 +16,7 @@
 **진행 관리**
 - [[ROADMAP]]
 - [[NEXT_STEPS]]
+- [[GOLD_REDESIGN]] (설계 중)
 - [[HUNTING_FLOW]]
 - [[COMMIT_PLAN]]
 - [[COMMIT_RULES]]
