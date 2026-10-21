@@ -14,9 +14,10 @@
 - [[PIXEL_ART_PIPELINE_SETUP]]
 
 **진행 관리**
+- [[HOMI_AI_PLAN]] (최우선)
 - [[ROADMAP]]
 - [[NEXT_STEPS]]
-- [[GOLD_REDESIGN]] (설계 중)
+- [[GOLD_REDESIGN]] (후순위)
 - [[HUNTING_FLOW]]
 - [[COMMIT_PLAN]]
 - [[COMMIT_RULES]]
