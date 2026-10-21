@@ -55,13 +55,16 @@
 
 ## 🛠️ 다음 작업 계획
 
+**최우선 진행 중:** 호미에이아이 지원용 보강(README·모노레포·AI 펫 에이전트·라우팅·비용 측정·배포) — D2까지 완료 → **[[HOMI_AI_PLAN]]**
+
 에셋 제작과 별개로 진행할 코드 작업은 우선순위(P0~P3)별로 **[[NEXT_STEPS]]** 에 정리됨
 — 장비 시스템 미작동 버그, 숲 맵 출구 버그, 소환사 스탯 미배선 등.
 
-**설계 중:** 전투·상점·마을을 포켓몬스터 골드버전 형식으로 개편(턴제 전투, 건물 실내·NPC 시설, 기절 규칙) → **[[GOLD_REDESIGN]]**
+**후순위(호미AI 보강 뒤 재개):** 전투·상점·마을을 포켓몬스터 골드버전 형식으로 개편(턴제 전투, 건물 실내·NPC 시설, 기절 규칙) → **[[GOLD_REDESIGN]]**
 
 **완료(v0.2.3):** 사냥 흐름 개편(조우 → 그 몬스터와 전투 → 자동 복귀, 턴 연출) → **[[HUNTING_FLOW]]**
 
-핵심 소스: [`src/`](https://github.com/oofy-sotry/arcana/tree/main/src) ·
-[`server/`](https://github.com/oofy-sotry/arcana/tree/main/server) ·
+핵심 소스: [`apps/desktop/`](https://github.com/oofy-sotry/arcana/tree/main/apps/desktop) ·
+[`apps/server/`](https://github.com/oofy-sotry/arcana/tree/main/apps/server) ·
+[`packages/`](https://github.com/oofy-sotry/arcana/tree/main/packages) ·
 [메인 README](https://github.com/oofy-sotry/arcana#readme)
