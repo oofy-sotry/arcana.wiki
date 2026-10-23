@@ -1,6 +1,6 @@
 # 호미에이아이 지원용 보강 계획 (진행 현황)
 
-> 최종 갱신: 2026-10-23 · 상태: **D5까지 완료·push**, 다음 D6
+> 최종 갱신: 2026-10-23 · 상태: **D5 완료, D6 진행 중(6-1~6-3 완료·push)**, 다음 v0.3.0 태그 릴리스
 
 개인 프로젝트 arcana를 호미에이아이(Homi AI) Full-Stack Engineer 공고에 맞게 보강한 뒤 이력서·포트폴리오를 작성해 지원한다.
 저장소 작업 규칙은 루트 [`CLAUDE.md`](https://github.com/oofy-sotry/arcana/blob/main/CLAUDE.md),
@@ -20,7 +20,7 @@
 | D3 | AI 펫 에이전트 기본 (자연어 → 게임 기능 tool 호출) | ✅ 완료 (2026-10-23) |
 | D4 | 모델 라우팅 + 컨텍스트 선택 | ✅ 완료 (2026-10-23) |
 | D5 | 비용·지연 기록, 전후 비교 측정 | ✅ 완료 (2026-10-23) |
-| D6 | GitHub Actions 배포 + FastAPI·Redis 큐·AWS·자동 업데이트 (선택 항목도 전부 진행) | ⏳ |
+| D6 | GitHub Actions 배포 + FastAPI·Redis 큐·자동 업데이트, AWS 대신 ghcr.io + docker compose | 🔄 6-1~6-3 완료 |
 | D7 | README 완성, 데모 GIF, ai-log 정리 | ⏳ |
 
 **하지 않을 것:** 게임 콘텐츠(스토리·몬스터·맵) 추가, 기존 코드 전체 TypeScript 전환.
@@ -42,6 +42,8 @@
 | 비용 측정 | 실제 과금이 없으므로 참고 단가표로 환산 비용 계산. 이력서 숫자는 토큰·지연 감소율 위주 |
 | 무료 한도 초과 | 429 응답은 재시도 또는 다른 모델로 넘김 |
 | LLM 연결 불가 | 에이전트 기능만 비활성화, 게임은 정상 동작 |
+| 서버 배포 (10-23) | **AWS 안 씀** — 2025-07 이후 새 계정은 크레딧 $100~200·6개월 무료 플랜이라 무료 원칙과 안 맞음. 서버·FastAPI·Redis 이미지를 ghcr.io(무료)에 올리고 VM에서 docker compose |
+| 첫 자동 릴리스 (10-23) | 자동 업데이트를 넣은 뒤 `win-client-v0.3.0`, 이어서 `0.3.1`로 업데이트 실제 확인 |
 
 ---
 
@@ -185,6 +187,23 @@ OpenAI 호환 Chat Completions (SSE 스트리밍) → Gemini / Ollama
 
 **테스트 (전부 통과)**: desktop 83, server 65, game-core 5, shared 2, agent 106
 
+### D6 — 배포 자동화 (진행 중)
+
+| 단계 | 내용 | 상태 |
+|---|---|---|
+| 6-1 CI | `ci.yml`: push·PR마다 `pnpm test` (GitHub에서도 테스트 수 로컬과 같음) | ✅ |
+| 6-2 릴리스 | `release.yml`: 태그 `win-client-v<버전>` → 버전 일치 확인 → 테스트 → Windows 러너 빌드 → Releases 업로드 (수동 실행은 아티팩트만) | ✅ (태그 릴리스 전) |
+| 6-3 자동 업데이트 | `electron-updater` + `src/main/updater.js`(테스트 6개), publish=GitHub, `latest.yml` 업로드, 앱 0.3.0 | ✅ (실기기 확인 전) |
+| 6-4 | FastAPI 에이전트 서버 + Redis 큐 워커 | ⏳ |
+| 6-5 | Docker 이미지 → ghcr.io, VM docker compose | ⏳ |
+
+**CI로만 드러난 문제**
+- 설치 파일에 agent TS 원본이 들어가던 것: electron-builder는 `node_modules` 밖 워크스페이스 패키지를 저장소 루트 기준(`packages/agent/...`)으로 매칭 → 소스를 읽고 패턴 수정
+- Windows 러너에서 `pnpm.CMD`를 거치며 cmd가 turbo 필터 `desktop^...`의 `^`를 지워 desktop까지 빌드(빌드 두 번) → 그 단계만 bash
+- 설치 파일 이름의 공백이 GitHub 업로드 때 점으로 바뀌어 `latest.yml`과 어긋남 → `Arcana-Setup-<버전>.exe`로 고정
+
+**테스트 (전부 통과)**: desktop 89, server 65, game-core 5, shared 2, agent 106
+
 ---
 
 ## 4. 진행 중 실수와 정정 (면접 "AI 활용" 질문 근거)
@@ -199,6 +218,8 @@ OpenAI 호환 Chat Completions (SSE 스트리밍) → Gemini / Ollama
 | (D3) 이미 종료된 GitHub Models를 큰 모델로 안내해 토큰 발급까지 하게 함 | 종료된 주소는 모든 요청에 `200 OK` 본문 `OK`만 돌려줘 성공처럼 보였음. 토큰 없는 요청과 응답 헤더를 비교해 이상을 찾고 종료 공지 확인 → 사용자의 기존 Gemini 키로 교체, 쓰지 않는 토큰은 삭제 |
 | (D5) 측정 시간을 줄이려고 사용자 설정 덮어쓰기(잡담 모델을 Gemini로)를 만들고 기록하지 않음 | 결과의 모델 이름을 보고 발견해 알림 → 같은 모델 비교로 명시해 기록, 측정 뒤 삭제 |
 | (D5) 평균 지연만 내는 스크립트라 한 건의 공급자 지연(19초)이 결과를 뒤집어 보이게 함 | 원본 결과에서 중앙값을 따로 계산해 기록 |
+| (D6) 릴리스 로그의 "packaging" 두 줄을 로그 형식 탓으로 넘김 | 실제로는 빌드가 두 번 돌던 것 — publish 설정 뒤 실패로 드러나 원인(cmd의 `^` 처리) 수정 |
+| (D6) wine 실행 실패를 wine-Electron 비호환으로 단정 | VM에 X 서버가 없음을 확인하고 정정, 실행 확인은 Windows 호스트에서 |
 | (D3) 도우미 탭 첫 화면에서 마크다운 `**`가 그대로 보이고, 꺼진 버튼이 눌리는 것처럼 보임 | 테스트는 통과했지만 스크린샷으로 발견 → 시스템 프롬프트에 평문 지시, 꺼진 버튼 흐리게 |
 
 교훈: 커밋 명령은 반드시 `&&`로 잇고 테스트 종료 코드를 확인한 뒤에만 커밋한다.
@@ -206,17 +227,17 @@ OpenAI 호환 Chat Completions (SSE 스트리밍) → Gemini / Ollama
 
 ---
 
-## 5. 다음 할 일 — D6 배포 자동화
+## 5. 다음 할 일 — D6 이어서
 
-- GitHub Actions: 테스트·빌드·Windows 설치 파일 릴리스
-- 선택 항목도 전부 진행: FastAPI·Redis 큐·AWS·electron-updater
+- `win-client-v0.3.0` 태그 push → Releases 확인 → **Windows에서 설치·실행 (D6 완료 기준)** → `0.3.1`로 자동 업데이트 확인
+- 6-4 FastAPI 에이전트 서버 + Redis 큐 (main 프로세스 에이전트 규칙과의 관계 결정 필요)
+- 6-5 Docker 이미지 → ghcr.io, VM docker compose
 - D7 README에 D5 비교 표 옮기기
 - (선택) VM에 AVX2를 노출하면 작은 모델 재측정 (잡담 Ollama 포함 비교)
 
 **남은 정리 거리**
 - `docs/ai-log.md`의 "직접 확인·수정한 것(D1)" 칸 — README 검토 후 사용자가 채울 것
 - 루트 `dist/`의 예전 설치 파일(0.1.0~0.2.3)은 그대로 둠. 새 빌드는 `apps/desktop/dist`
-- 설치 파일에 `@arcana/agent`의 TS 원본(`src/*.ts`)도 들어감(실행엔 무관) — D6에서 정리
 - GitHub에서 D3 준비 때 발급한 PAT 폐기(revoke) — 사용자
 
 ---
