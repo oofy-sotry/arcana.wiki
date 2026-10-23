@@ -1,6 +1,6 @@
 # 호미에이아이 지원용 보강 계획 (진행 현황)
 
-> 최종 갱신: 2026-10-21 · 상태: **D2까지 완료·push**, D3 대기
+> 최종 갱신: 2026-10-23 · 상태: **D3까지 완료·push**, 다음 D4
 
 개인 프로젝트 arcana를 호미에이아이(Homi AI) Full-Stack Engineer 공고에 맞게 보강한 뒤 이력서·포트폴리오를 작성해 지원한다.
 저장소 작업 규칙은 루트 [`CLAUDE.md`](https://github.com/oofy-sotry/arcana/blob/main/CLAUDE.md),
@@ -17,7 +17,7 @@
 | D1 | README 정리, 오프라인 실행·Windows 빌드 확인 | ✅ 완료 |
 | (추가) | 런처 CSP WebSocket 차단 버그 수정 | ✅ 완료 |
 | D2 | pnpm workspaces + Turborepo 모노레포 전환 | ✅ 완료 |
-| D3 | AI 펫 에이전트 기본 (자연어 → 게임 기능 tool 호출) | ⏳ 대기 — 준비물 필요(5장) |
+| D3 | AI 펫 에이전트 기본 (자연어 → 게임 기능 tool 호출) | ✅ 완료 (2026-10-23) |
 | D4 | 모델 라우팅 + 컨텍스트 선택 | ⏳ |
 | D5 | 비용·지연 기록, 전후 비교 측정 | ⏳ |
 | D6 | GitHub Actions 배포 + FastAPI·Redis 큐·AWS·자동 업데이트 (선택 항목도 전부 진행) | ⏳ |
@@ -35,7 +35,9 @@
 | 커밋 단위 | 전역 최소 단위 규칙(함수 하나·기능 하나·한 줄, 배선도 파일당 1커밋) — [[COMMIT_RULES]] |
 | 기록 위치 | `docs/progress.md`·`docs/ai-log.md`만 저장소에 둠(면접 근거). 설계 문서는 계속 위키 |
 | 파일 이동·삭제 | 모노레포 전환처럼 크게 옮기는 작업은 단계별로 확인 |
-| LLM 공급자 | **무료만 사용.** 작은 모델 = Ollama 로컬, 큰 모델 = GitHub Models. 둘 다 OpenAI 호환 API, 공급자 주소·모델 이름은 설정으로만 바꿈 |
+| LLM 공급자 | **무료만 사용.** 작은 모델 = Ollama 로컬(`qwen2.5:3b`), 큰 모델 = **Google Gemini API**(`gemini-flash-lite-latest`). 처음엔 GitHub Models였으나 2026-07-30 서비스 종료로 10-23 교체. 둘 다 OpenAI 호환 API, 공급자 주소·모델 이름은 설정으로만 바꿈 |
+| 모델 역할 (10-23) | 작은 모델(CPU 3B)은 tool 없는 짧은 대화에만, tool이 필요한 요청은 큰 모델 — 실측 근거는 3장 D3 |
+| 응답 표시 (10-23) | 런처 도우미 탭에서 토큰 스트리밍 |
 | 비용 측정 | 실제 과금이 없으므로 참고 단가표로 환산 비용 계산. 이력서 숫자는 토큰·지연 감소율 위주 |
 | 무료 한도 초과 | 429 응답은 재시도 또는 다른 모델로 넘김 |
 | LLM 연결 불가 | 에이전트 기능만 비활성화, 게임은 정상 동작 |
@@ -85,6 +87,48 @@ arcana/
 | game-core | 5 |
 | shared | 2 |
 
+### D3 — AI 펫 에이전트
+
+```
+renderer (런처 도우미 탭, AgentPanel)
+   │  window.arcana.agent.chat({ message, onToken, onToolCall })   ← preload가 requestId로 이벤트를 걸러 콜백 호출
+   ▼  invoke agent:chat  /  이벤트 agent:token · agent:tool (main → renderer)
+main  ipcRouter → agentService (@arcana/agent, TS)
+   │  설정(agent.default.json + userData/agent.json) · 키(GEMINI_API_KEY 또는 agent-secrets.json)
+   │  runAgent: 단계 상한 6, tool 인자 실행 전 검증
+   ▼  petTools 6개 → agentGameApi.js → 기존 게임 시스템(PetSystem·ItemSystem·HuntingSystem·PartySystem)
+OpenAI 호환 Chat Completions (SSE 스트리밍) → Gemini / Ollama
+```
+
+- **`packages/agent`(TypeScript)**: 설정 분리, OpenAI 호환 스트리밍 클라이언트, tool 인자 검증(JSON·필수·타입·enum·알 수 없는 필드), 에이전트 루프, 펫 tool 6개(펫 상태·가방·아이템 사용·사냥터·자동 사냥·파티), 서비스(연결 확인·꺼짐 상태·입력 500자 검증·429 구분)
+- **게임 상태는 tool이 직접 바꾸지 않음**: `agentGameApi.js`가 기존 시스템 함수만 호출(아이템 사용은 기존 `item:use` 핸들러와 같은 순서)
+- **비활성 처리**: 키 없음·공급자 연결 불가·설정 파일 깨짐 → 에이전트만 꺼지고 게임 정상 (실기기 3경우 확인)
+- **보안**: 키는 main에서만 읽음, renderer에 `ipcRenderer` 미노출, 모델 출력은 `textContent`로만 표시, 실행 후 로그·저장 파일 182개에서 키 없음 확인
+- **IPC 목록**: shared에 main→renderer 이벤트 목록(`IPC_EVENT_CHANNELS`) 추가, 테스트가 `sender.send`·`ipcRenderer.on` 실제 코드와 비교
+
+**완료 기준 실측** — 배고픔 15·사료 3개인 펫에게 "배고파 보이면 밥 주고 레벨 맞는 사냥터 가줘"
+
+| 항목 | 결과 |
+|---|---|
+| tool 호출 | 펫 상태 확인 → 가방 확인 → 아이템 사용 → 사냥터 찾기 → 자동 사냥 (5번, 6단계) |
+| 실제 게임 상태 | 배고픔 15→55, 사료 3→2, 에너지 100→40 (2전 1승 1패) |
+| 토큰 · 첫 토큰 | 4822 / 124 · 0.7초 (Gemini) |
+
+**작은 모델 실측** (같은 "먹을 거 있으면 줘" 시나리오, VM CPU 4코어·GPU 없음)
+
+| 모델 | 걸린 시간 | 결과 |
+|---|---|---|
+| Gemini `gemini-flash-lite-latest` | 수 초 | tool 3번으로 사과 사용까지 완료 |
+| Ollama `qwen2.5:3b` | **21분 21초** (첫 토큰 7분 23초) | tool 1번 후 "먹이를 주면 좋아요"라고 설명만 하고 끝 |
+
+→ 작은 모델은 tool 없는 짧은 대화 전용으로 결정 (D4 라우팅 근거)
+
+**실제 호출로만 드러난 버그** (가짜 응답 테스트로는 못 잡음 — 둘 다 회귀 테스트 추가)
+- Gemini 스트리밍은 tool 호출 조각에 `index`가 없음 → tool 호출이 통째로 사라짐
+- Gemini는 tool 호출에 붙여 준 `thought_signature`를 다음 요청에 되돌려 보내지 않으면 400
+
+**테스트 (전부 통과, 종료 코드 0)**: desktop 76, server 65, game-core 5, shared 2, agent 56
+
 ---
 
 ## 4. 진행 중 실수와 정정 (면접 "AI 활용" 질문 근거)
@@ -96,27 +140,26 @@ arcana/
 | D1 보고에서 클라이언트 테스트를 128개로 잘못 보고 | 루트 `node --test`가 서버 테스트까지 같이 센 값 — 실제 클라이언트 63개로 정정 |
 | 검증용 빌드 출력 폴더를 바꾸자 설치 파일이 942MB | 출력 폴더를 바꾸면 기존 `dist/`의 옛 설치 파일까지 패키징됨 — 원인 확인 후 검증 결과물 삭제 |
 
+| (D3) 이미 종료된 GitHub Models를 큰 모델로 안내해 토큰 발급까지 하게 함 | 종료된 주소는 모든 요청에 `200 OK` 본문 `OK`만 돌려줘 성공처럼 보였음. 토큰 없는 요청과 응답 헤더를 비교해 이상을 찾고 종료 공지 확인 → 사용자의 기존 Gemini 키로 교체, 쓰지 않는 토큰은 삭제 |
+| (D3) 도우미 탭 첫 화면에서 마크다운 `**`가 그대로 보이고, 꺼진 버튼이 눌리는 것처럼 보임 | 테스트는 통과했지만 스크린샷으로 발견 → 시스템 프롬프트에 평문 지시, 꺼진 버튼 흐리게 |
+
 교훈: 커밋 명령은 반드시 `&&`로 잇고 테스트 종료 코드를 확인한 뒤에만 커밋한다.
+외부 API는 "응답이 왔다"가 아니라 "기대한 형식인지"까지 확인한다. 화면은 스크린샷으로 직접 본다.
 
 ---
 
-## 5. 다음 할 일 — D3 AI 펫 에이전트
+## 5. 다음 할 일 — D4 모델 라우팅 + 컨텍스트 선택
 
-**준비물**
-1. **Ollama 설치 + 3B급 모델 다운로드(약 2GB)** — 개발 머신은 4코어·RAM 8GB·GPU 없음이라 작은 모델만 현실적. 설치 허락 필요
-2. **GitHub 토큰(PAT)** — github.com → Settings → Developer settings → Personal access tokens, `models` 읽기 권한. 채팅에 붙여넣지 말고 환경변수로 설정
-
-**D3 할 일** (계획서 기준)
-- 런처 또는 오버레이 말풍선에 펫 대화 입력창
-- 에이전트 루프는 main 프로세스, 새 코드는 TypeScript (`packages/shared` 타입 사용)
-- tool은 기존 게임 시스템 함수 재사용: 상태 조회, 먹이·아이템 사용, 사냥터 목록, 사냥 시작, 파티 조회 등 5~6개
-- 최대 실행 단계 수 제한, tool 입력 검증, 실패 시 펫 말투로 안내
-- 응답 스트리밍 → IPC로 renderer 전달
-- 완료 기준: "배고파 보이면 밥 주고 레벨 맞는 사냥터 가줘"가 tool 여러 개를 거쳐 실제로 실행됨
+- **라우팅**: tool 없는 짧은 대화 → 작은 모델(Ollama), tool이 필요한 요청 → 큰 모델(Gemini). 기준은 설정으로 분리, 잘못 라우팅됐을 때(작은 모델이 tool을 원함) 큰 모델로 넘기는 처리
+- **컨텍스트 선택**: 프롬프트에 요청에 필요한 게임 상태만. 지금은 tool 6개 설명이 매 단계 들어가 완료 기준 요청이 입력 토큰 4822
+- **단계 상한**: 완료 기준 요청이 6단계 = 상한(6)과 같음. tool을 하나씩 부르는 구조라 조금만 길어도 걸림 → 상한·병렬 tool 호출 검토
+- D5 비교 측정의 기준값: 위 3장 D3 완료 기준 실측
 
 **남은 정리 거리**
 - `docs/ai-log.md`의 "직접 확인·수정한 것(D1)" 칸 — README 검토 후 사용자가 채울 것
 - 루트 `dist/`의 예전 설치 파일(0.1.0~0.2.3)은 그대로 둠. 새 빌드는 `apps/desktop/dist`
+- 설치 파일에 `@arcana/agent`의 TS 원본(`src/*.ts`)도 들어감(실행엔 무관) — D6에서 정리
+- GitHub에서 D3 준비 때 발급한 PAT 폐기(revoke) — 사용자
 
 ---
 
@@ -129,6 +172,7 @@ arcana/
 | 서버 실행 | `cd apps/server && JWT_SECRET=<값> pnpm start` (기존 `server/`에서 이동) |
 | 서버 DB | `apps/server/data/arcana-server.db` (루트 `data/`에서 이동, 삭제 없음) |
 | 전체 테스트 | `pnpm test` |
+| AI 에이전트 키 | 환경변수 `GEMINI_API_KEY` 또는 `~/.config/arcana/agent-secrets.json`의 `geminiKey` (권한 600). 모델·공급자 바꾸기는 `~/.config/arcana/agent.json` |
 | Windows 설치 파일 | `apps/desktop`에서 `WINEPREFIX=~/.wine64 WINEDEBUG=-all pnpm exec electron-builder --win --x64` → `apps/desktop/dist` |
 
 ---
@@ -137,4 +181,5 @@ arcana/
 
 - arcana는 개인 프로젝트 → "Electron 기반 데스크톱 애플리케이션 개발(개인 프로젝트)"로 표기. 운영 경험은 실무 경력, Electron·AI 에이전트는 arcana로 나눠 보여주기
 - 예상 질문: contextIsolation·preload를 쓴 이유 / 투명 오버레이에서 클릭 통과와 펫 클릭 구분 / API 키 위치 / 라우팅 기준과 잘못 라우팅됐을 때 / 컨텍스트를 줄여도 품질이 유지되는지 확인한 방법 / 모노레포와 폴리레포 선택 기준
+- D3 이야깃거리: 종료된 API가 `200 OK`를 돌려줘 성공처럼 보였던 일, 가짜 응답 테스트로는 안 잡히던 Gemini 호환 버그 2건, 작은 모델 21분 실측으로 라우팅 기준을 정한 과정
 - D2에서 나온 이야깃거리: 서버가 클라이언트 파일에 숨은 의존을 하고 있던 걸 모노레포 전환 중 발견 → 공용 패키지로 분리, 공유 채널 목록을 테스트로 실제 코드와 묶어 어긋남 방지
