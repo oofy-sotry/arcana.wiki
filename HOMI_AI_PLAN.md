@@ -232,7 +232,25 @@ desktop main (에이전트 루프·tool) ──OpenAI 호환──▶ gateway(Fa
 - `images.yml`: compose로 빌드·기동 → 스모크 → main이면 **검사한 그 이미지**를 `latest`·`sha-<7자리>`로 push. 공개 저장소라 로그인 없이 pull 됨(빈 Docker 설정으로 확인)
 - VM 확인: ghcr.io의 `sha-2c353ad`를 pull해 네 서비스 healthy·스모크 통과(요약 done), 데스크톱 에이전트 → 컨테이너 게이트웨이로 LLM 요약까지
 - 발견: `.dockerignore`의 `*.log`는 루트만 뜻해 `server.log`가 이미지에 들어감 / 워커 healthcheck `disable`이 CI 러너 compose의 `up --wait`에서만 실패
-- 한계: 컨테이너에서 호스트 Ollama에 안 닿음(Ollama가 127.0.0.1에만 열림, `OLLAMA_HOST=0.0.0.0` 필요). 이 VM 운영 서버를 compose로 바꾸는 것은 사용자 결정 대기(기존 DB 연결·JWT_SECRET)
+- 한계: 컨테이너에서 호스트 Ollama에 안 닿음(Ollama가 127.0.0.1에만 열림, `OLLAMA_HOST=0.0.0.0` 필요)
+
+#### 검토 수정 + 운영 전환 (10-24)
+
+검토로 찾아 고친 것 (전부 테스트 먼저):
+
+| # | 문제 | 수정 |
+|---|---|---|
+| 1 | 공급자 응답 헤더를 거의 다 넘겨 Google `set-cookie`가 클라이언트로 가고 `date`·`server` 중복 (실제 응답으로 확인) | `content-type`·`retry-after`만 |
+| 2 | 요약 job API에 본문 크기 상한 없음 | 대화 API와 같은 256KB |
+| 3 | 워커가 처리 도중 죽으면 그 job을 다시 처리할 방법 없음 | 워커 시작 때 `requeue_processing` — `docker kill` 실험으로 `requeued: 1` → done 확인 |
+| 4 | 요약 모델 키가 없어도 키 없이 호출 | 호출 없이 실패 |
+| 5 | 데스크톱·게이트웨이 턴 상한이 우연히 같아서만 동작 | 게이트웨이가 최근 턴만 사용 |
+| 6 | 요약이 계속 실패하면 대화마다 job 재전송 | 실패 뒤 60초 쉼(`failureBackoffMs`) |
+| 7 | 이미지 CI 동시 실행 시 `latest`가 오래된 이미지로 덮일 수 있음 | `concurrency` |
+
+운영 전환(사용자 결정): 기존 서버 DB는 **계정 0개**(테이블만)라 지킬 데이터가 없었고, 예전 서버는 코드 기본 JWT_SECRET(공개)으로 떠 있었음 → 새 랜덤 값으로 `.env`(권한 600) 생성, ghcr.io `latest`(`sha-23fda3b`)로 상시 운영. 네 서비스 healthy·스모크 통과, `10.0.2.15:4000` 응답(VirtualBox 포워딩 그대로), 게이트웨이는 바깥 주소에서 응답 없음. Windows 클라이언트의 게이트웨이 사용·게이트웨이 경유 Ollama는 나중으로.
+
+**테스트 (전부 통과, CI 같음)**: desktop 89, server 65, game-core 5, shared 2, agent 132, gateway 80
 
 ---
 
@@ -256,6 +274,8 @@ desktop main (에이전트 루프·tool) ──OpenAI 호환──▶ gateway(Fa
 | (6-4) 스크립트 이름을 `setup`으로 지어 CI에서 pnpm 자체 명령이 실행됨(로컬은 `pnpm run setup`이라 안 드러남) | CI 실패 로그로 발견 → `venv`로 바꾸고 `run`을 붙여 호출 |
 | (6-5) `.dockerignore`를 `.gitignore`처럼 써서 하위 폴더 `server.log`가 이미지에 들어감 | 이미지 안을 직접 열어 보고 발견 → `**/` 패턴 |
 | (6-5) 워커 healthcheck를 `disable`로 둠 — 로컬 compose는 통과 | CI 러너 compose가 `up --wait`에서 실패 → Redis ping 헬스체크 |
+| (검토) 응답 헤더를 "막을 것만 빼는" 방식으로 넘겨 Google 쿠키까지 전달 | 실제 응답을 찍어 보고 발견 → 넘길 것만 고르는 방식 |
+| (검토) 처리 중 목록만 두고 다시 처리하는 코드 없이 "죽어도 job이 남는다"고 문서화 | `requeue_processing` 추가, 강제 종료 실험으로 확인 |
 
 교훈: 커밋 명령은 반드시 `&&`로 잇고 테스트 종료 코드를 확인한 뒤에만 커밋한다.
 외부 API는 "응답이 왔다"가 아니라 "기대한 형식인지"까지 확인한다. 화면은 스크린샷으로 직접 본다.
@@ -265,7 +285,7 @@ desktop main (에이전트 루프·tool) ──OpenAI 호환──▶ gateway(Fa
 ## 5. 다음 할 일 — D6 이어서
 
 - ~~`win-client-v0.3.0` 태그 push → Releases 확인~~ (10-24 완료) → **Windows에서 설치·실행 (D6 완료 기준)** → `0.3.1`로 자동 업데이트 확인
-- (결정 필요) 이 VM 운영 서버를 compose로 전환 — `.env`에 `SERVER_DATA_DIR=./apps/server/data`, JWT_SECRET을 새로 하면 기존 로그인 토큰 무효
+- 나중에: Windows 클라이언트가 게이트웨이 쓰기(`GATEWAY_BIND=0.0.0.0`, VirtualBox 포워딩 8000, 클라이언트 `agent.json`) / 게이트웨이 경유 Ollama(`OLLAMA_HOST=0.0.0.0`, sudo)
 - D7 README에 D5 비교 표 옮기기
 - (선택) VM에 AVX2를 노출하면 작은 모델 재측정 (잡담 Ollama 포함 비교)
 
