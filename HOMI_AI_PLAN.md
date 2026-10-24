@@ -20,7 +20,7 @@
 | D3 | AI 펫 에이전트 기본 (자연어 → 게임 기능 tool 호출) | ✅ 완료 (2026-10-23) |
 | D4 | 모델 라우팅 + 컨텍스트 선택 | ✅ 완료 (2026-10-23) |
 | D5 | 비용·지연 기록, 전후 비교 측정 | ✅ 완료 (2026-10-23) |
-| D6 | GitHub Actions 배포 + FastAPI·Redis 큐·자동 업데이트, AWS 대신 ghcr.io + docker compose | 🔄 6-1~6-4 완료 |
+| D6 | GitHub Actions 배포 + FastAPI·Redis 큐·자동 업데이트, AWS 대신 ghcr.io + docker compose | 🔄 6-1~6-5 완료 (Windows 실기기 확인 남음) |
 | D7 | README 완성, 데모 GIF, ai-log 정리 | ⏳ |
 
 **하지 않을 것:** 게임 콘텐츠(스토리·몬스터·맵) 추가, 기존 코드 전체 TypeScript 전환.
@@ -195,7 +195,7 @@ OpenAI 호환 Chat Completions (SSE 스트리밍) → Gemini / Ollama
 | 6-2 릴리스 | `release.yml`: 태그 `win-client-v<버전>` → 버전 일치 확인 → 테스트 → Windows 러너 빌드 → Releases 업로드 (수동 실행은 아티팩트만) | ✅ v0.3.0 릴리스(10-24, exe 117MB·blockmap·latest.yml) |
 | 6-3 자동 업데이트 | `electron-updater` + `src/main/updater.js`(테스트 6개), publish=GitHub, `latest.yml` 업로드, 앱 0.3.0 | ✅ (실기기 확인 전) |
 | 6-4 게이트웨이·큐 | `apps/gateway`(FastAPI): OpenAI 호환 LLM 게이트웨이 + Redis 큐 대화 요약 워커, desktop은 설정으로 켬(기본 꺼짐) | ✅ (10-24) |
-| 6-5 | Docker 이미지 → ghcr.io, VM docker compose | ⏳ |
+| 6-5 이미지·compose | 서버·게이트웨이 이미지 → `images.yml`(빌드 → compose 스모크 → ghcr.io push), `compose.yaml`로 server·gateway·worker·redis | ✅ (10-24) |
 
 **CI로만 드러난 문제**
 - 설치 파일에 agent TS 원본이 들어가던 것: electron-builder는 `node_modules` 밖 워크스페이스 패키지를 저장소 루트 기준(`packages/agent/...`)으로 매칭 → 소스를 읽고 패턴 수정
@@ -224,6 +224,16 @@ desktop main (에이전트 루프·tool) ──OpenAI 호환──▶ gateway(Fa
 
 **테스트 (전부 통과, CI 같음)**: desktop 89, server 65, game-core 5, shared 2, agent 130, gateway 72
 
+#### 6-5 Docker 이미지 → ghcr.io + docker compose (10-24)
+
+- 이미지: `arcana-server`(Node 24 slim, `pnpm install --filter server...`로 서버+game-core 운영 의존성만, 361MB), `arcana-gateway`(Python 3.12 slim, 게이트웨이·워커 공용, 212MB). 둘 다 root가 아닌 사용자, 헬스체크
+- `compose.yaml`: server `:4000`, gateway 기본 `127.0.0.1:8000`(공급자 키를 들고 있어서 외부 노출은 `GATEWAY_BIND`로 직접), worker, redis(포트 안 엶·디스크 저장 안 함 — job 결과는 TTL 1시간뿐). 비밀값은 `.env`, 없으면 시작 거부
+- `deploy/smoke.sh`(먼저 작성): 서버 health → 게이트웨이 큐 → 토큰 없으면 401 → 요약 job을 워커가 끝내는지. Gemini 키 없는 CI에서도 돌도록 `failed`로 끝나도 통과
+- `images.yml`: compose로 빌드·기동 → 스모크 → main이면 **검사한 그 이미지**를 `latest`·`sha-<7자리>`로 push. 공개 저장소라 로그인 없이 pull 됨(빈 Docker 설정으로 확인)
+- VM 확인: ghcr.io의 `sha-2c353ad`를 pull해 네 서비스 healthy·스모크 통과(요약 done), 데스크톱 에이전트 → 컨테이너 게이트웨이로 LLM 요약까지
+- 발견: `.dockerignore`의 `*.log`는 루트만 뜻해 `server.log`가 이미지에 들어감 / 워커 healthcheck `disable`이 CI 러너 compose의 `up --wait`에서만 실패
+- 한계: 컨테이너에서 호스트 Ollama에 안 닿음(Ollama가 127.0.0.1에만 열림, `OLLAMA_HOST=0.0.0.0` 필요). 이 VM 운영 서버를 compose로 바꾸는 것은 사용자 결정 대기(기존 DB 연결·JWT_SECRET)
+
 ---
 
 ## 4. 진행 중 실수와 정정 (면접 "AI 활용" 질문 근거)
@@ -244,6 +254,8 @@ desktop main (에이전트 루프·tool) ──OpenAI 호환──▶ gateway(Fa
 | (6-4) 워커 대기 시간을 redis-py 8 기본 소켓 시간 초과와 같은 5초로 둠 | 실제 Redis로 띄우자 빈 큐에서 워커가 죽어 발견 → 회귀 테스트 후 소켓 시간 초과를 대기+5초로, 루프는 RedisError 전체에 버팀 |
 | (6-4) 스트림을 `aiter_raw`로 넘기면서 `content-encoding`을 빼 압축 응답이 깨질 수 있었음 | 테스트 실패 원인을 보다가 발견 → `aiter_bytes` |
 | (6-4) 스크립트 이름을 `setup`으로 지어 CI에서 pnpm 자체 명령이 실행됨(로컬은 `pnpm run setup`이라 안 드러남) | CI 실패 로그로 발견 → `venv`로 바꾸고 `run`을 붙여 호출 |
+| (6-5) `.dockerignore`를 `.gitignore`처럼 써서 하위 폴더 `server.log`가 이미지에 들어감 | 이미지 안을 직접 열어 보고 발견 → `**/` 패턴 |
+| (6-5) 워커 healthcheck를 `disable`로 둠 — 로컬 compose는 통과 | CI 러너 compose가 `up --wait`에서 실패 → Redis ping 헬스체크 |
 
 교훈: 커밋 명령은 반드시 `&&`로 잇고 테스트 종료 코드를 확인한 뒤에만 커밋한다.
 외부 API는 "응답이 왔다"가 아니라 "기대한 형식인지"까지 확인한다. 화면은 스크린샷으로 직접 본다.
@@ -253,7 +265,7 @@ desktop main (에이전트 루프·tool) ──OpenAI 호환──▶ gateway(Fa
 ## 5. 다음 할 일 — D6 이어서
 
 - ~~`win-client-v0.3.0` 태그 push → Releases 확인~~ (10-24 완료) → **Windows에서 설치·실행 (D6 완료 기준)** → `0.3.1`로 자동 업데이트 확인
-- 6-5 서버·게이트웨이·워커·Redis Docker 이미지 → ghcr.io, VM docker compose (Ollama 주소는 `ARCANA_GATEWAY_CONFIG` 덮어쓰기로)
+- (결정 필요) 이 VM 운영 서버를 compose로 전환 — `.env`에 `SERVER_DATA_DIR=./apps/server/data`, JWT_SECRET을 새로 하면 기존 로그인 토큰 무효
 - D7 README에 D5 비교 표 옮기기
 - (선택) VM에 AVX2를 노출하면 작은 모델 재측정 (잡담 Ollama 포함 비교)
 
@@ -275,6 +287,7 @@ desktop main (에이전트 루프·tool) ──OpenAI 호환──▶ gateway(Fa
 | 전체 테스트 | `pnpm test` |
 | AI 에이전트 키 | 환경변수 `GEMINI_API_KEY` 또는 `~/.config/arcana/agent-secrets.json`의 `geminiKey` (권한 600). 모델·공급자 바꾸기는 `~/.config/arcana/agent.json` |
 | 게이트웨이 | 처음 한 번 `pnpm --filter gateway run venv`, 실행 `pnpm --filter gateway start` / `pnpm --filter gateway worker` (환경변수 `ARCANA_GATEWAY_TOKEN`·`GEMINI_API_KEY`·`REDIS_URL`; 이 VM의 6379는 다른 프로젝트 Redis라 개발용은 6380 컨테이너 `arcana-redis-dev`). desktop에서 쓰려면 `agent.json`에 `summary.enabled`, 큰 모델 공급자 `gateway`, 비밀 파일 `gatewayToken` |
+| 배포 (compose) | `cp .env.example .env`(값 채우기) → `docker compose pull && docker compose up -d` → `ARCANA_GATEWAY_TOKEN=<토큰> deploy/smoke.sh`. 이미지 `ghcr.io/oofy-sotry/arcana-{server,gateway}:latest`·`sha-<7자리>` |
 | Windows 설치 파일 | `apps/desktop`에서 `WINEPREFIX=~/.wine64 WINEDEBUG=-all pnpm exec electron-builder --win --x64` → `apps/desktop/dist` |
 
 ---
@@ -283,6 +296,7 @@ desktop main (에이전트 루프·tool) ──OpenAI 호환──▶ gateway(Fa
 
 - arcana는 개인 프로젝트 → "Electron 기반 데스크톱 애플리케이션 개발(개인 프로젝트)"로 표기. 운영 경험은 실무 경력, Electron·AI 에이전트는 arcana로 나눠 보여주기
 - 예상 질문: contextIsolation·preload를 쓴 이유 / 투명 오버레이에서 클릭 통과와 펫 클릭 구분 / API 키 위치 / 라우팅 기준과 잘못 라우팅됐을 때 / 컨텍스트를 줄여도 품질이 유지되는지 확인한 방법 / 모노레포와 폴리레포 선택 기준
+- 6-5 이야깃거리: 스모크 검사를 먼저 쓰고 CI에서 검사한 이미지를 그대로 push, 키 없는 CI에서도 큐·워커 경로를 검사하도록 failed도 통과로 둔 설계, 키를 든 게이트웨이를 기본 127.0.0.1로 둔 이유
 - 6-4 이야깃거리: 게임 상태가 클라이언트에 있어 "에이전트 서버 분리" 대신 게이트웨이로 둔 이유(tool 왕복), 응답 경로에서 뺐던 LLM 요약을 큐로 옮겨 지연 0으로 되살린 것, BLMOVE로 처리 중 목록을 둔 이유, 게이트웨이 오버헤드를 클라이언트·서버 첫 토큰 차이로 잰 방법
 - D5 이야깃거리: 같은 모델로 조건을 고정해 라우팅·컨텍스트 효과만 분리한 측정 설계, 품질을 "기대 행동 실행"으로 함께 확인, 평균이 아닌 중앙값을 쓴 이유
 - D4 이야깃거리: 상태를 미리 넣는 컨텍스트 선택이 토큰만이 아니라 단계 수(6→4)도 줄인 것, 작은 모델 지연의 원인을 캐시 유무 비교와 CPU 기능 확인으로 좁힌 과정, 오분류를 큰 모델 쪽으로 두는 설계
