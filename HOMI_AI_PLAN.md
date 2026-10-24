@@ -291,10 +291,12 @@ desktop main (에이전트 루프·tool) ──OpenAI 호환──▶ gateway(Fa
 - D7 완료: 데모 GIF는 넣지 않기로 결정(사용자). README는 완료(한눈에 보기·구조 그림·에이전트 설계·D5 측정 표·게이트웨이·배포·CI/CD·트러블슈팅 11건·한계)
 - (선택) VM에 AVX2를 노출하면 작은 모델 재측정 (잡담 Ollama 포함 비교)
 
-**남은 정리 거리**
-- `docs/ai-log.md`의 "직접 확인·수정한 것(D1)" 칸 — README 검토 후 사용자가 채울 것
-- 루트 `dist/`의 예전 설치 파일(0.1.0~0.2.3)은 그대로 둠. 새 빌드는 `apps/desktop/dist`
-- GitHub에서 D3 준비 때 발급한 PAT 폐기(revoke) — 사용자
+**사용자가 직접 할 일** (저장소 `docs/progress.md`에도 같은 목록)
+1. Windows 호스트에서 v0.3.0 설치·실행 확인 → 결과 알려주기 (잘 되면 0.3.1 릴리스로 자동 업데이트 확인)
+2. GitHub에서 D3 준비 때 발급한 PAT(GitHub Models용) 폐기 — 했는지 아직 확인 안 됨
+3. `docs/ai-log.md` "직접 확인·수정한 것(D1)" 칸 채우기 — README 검토 후
+4. (선택) 루트 `dist/`의 예전 설치 파일(0.1.0~0.2.3), Releases의 옛 `win-client-v0.1.0`·`win-client-friends-v0.1.0` 정리 여부. 새 빌드는 `apps/desktop/dist`
+5. (나중에) Windows 클라이언트에서 게이트웨이 쓰기 → VirtualBox 포트 포워딩 8000 추가, 게이트웨이 경유 Ollama → `OLLAMA_HOST=0.0.0.0`(sudo)
 
 ---
 
