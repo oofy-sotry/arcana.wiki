@@ -192,7 +192,7 @@ OpenAI 호환 Chat Completions (SSE 스트리밍) → Gemini / Ollama
 | 단계 | 내용 | 상태 |
 |---|---|---|
 | 6-1 CI | `ci.yml`: push·PR마다 `pnpm test` (GitHub에서도 테스트 수 로컬과 같음) | ✅ |
-| 6-2 릴리스 | `release.yml`: 태그 `win-client-v<버전>` → 버전 일치 확인 → 테스트 → Windows 러너 빌드 → Releases 업로드 (수동 실행은 아티팩트만) | ✅ (태그 릴리스 전) |
+| 6-2 릴리스 | `release.yml`: 태그 `win-client-v<버전>` → 버전 일치 확인 → 테스트 → Windows 러너 빌드 → Releases 업로드 (수동 실행은 아티팩트만) | ✅ v0.3.0 릴리스(10-24, exe 117MB·blockmap·latest.yml) |
 | 6-3 자동 업데이트 | `electron-updater` + `src/main/updater.js`(테스트 6개), publish=GitHub, `latest.yml` 업로드, 앱 0.3.0 | ✅ (실기기 확인 전) |
 | 6-4 | FastAPI 에이전트 서버 + Redis 큐 워커 | ⏳ |
 | 6-5 | Docker 이미지 → ghcr.io, VM docker compose | ⏳ |
@@ -229,7 +229,7 @@ OpenAI 호환 Chat Completions (SSE 스트리밍) → Gemini / Ollama
 
 ## 5. 다음 할 일 — D6 이어서
 
-- `win-client-v0.3.0` 태그 push → Releases 확인 → **Windows에서 설치·실행 (D6 완료 기준)** → `0.3.1`로 자동 업데이트 확인
+- ~~`win-client-v0.3.0` 태그 push → Releases 확인~~ (10-24 완료) → **Windows에서 설치·실행 (D6 완료 기준)** → `0.3.1`로 자동 업데이트 확인
 - 6-4 FastAPI 에이전트 서버 + Redis 큐 (main 프로세스 에이전트 규칙과의 관계 결정 필요)
 - 6-5 Docker 이미지 → ghcr.io, VM docker compose
 - D7 README에 D5 비교 표 옮기기
