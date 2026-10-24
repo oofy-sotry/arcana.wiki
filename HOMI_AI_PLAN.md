@@ -20,7 +20,7 @@
 | D3 | AI 펫 에이전트 기본 (자연어 → 게임 기능 tool 호출) | ✅ 완료 (2026-10-23) |
 | D4 | 모델 라우팅 + 컨텍스트 선택 | ✅ 완료 (2026-10-23) |
 | D5 | 비용·지연 기록, 전후 비교 측정 | ✅ 완료 (2026-10-23) |
-| D6 | GitHub Actions 배포 + FastAPI·Redis 큐·자동 업데이트, AWS 대신 ghcr.io + docker compose | 🔄 6-1~6-3 완료 |
+| D6 | GitHub Actions 배포 + FastAPI·Redis 큐·자동 업데이트, AWS 대신 ghcr.io + docker compose | 🔄 6-1~6-4 완료 |
 | D7 | README 완성, 데모 GIF, ai-log 정리 | ⏳ |
 
 **하지 않을 것:** 게임 콘텐츠(스토리·몬스터·맵) 추가, 기존 코드 전체 TypeScript 전환.
@@ -194,7 +194,7 @@ OpenAI 호환 Chat Completions (SSE 스트리밍) → Gemini / Ollama
 | 6-1 CI | `ci.yml`: push·PR마다 `pnpm test` (GitHub에서도 테스트 수 로컬과 같음) | ✅ |
 | 6-2 릴리스 | `release.yml`: 태그 `win-client-v<버전>` → 버전 일치 확인 → 테스트 → Windows 러너 빌드 → Releases 업로드 (수동 실행은 아티팩트만) | ✅ v0.3.0 릴리스(10-24, exe 117MB·blockmap·latest.yml) |
 | 6-3 자동 업데이트 | `electron-updater` + `src/main/updater.js`(테스트 6개), publish=GitHub, `latest.yml` 업로드, 앱 0.3.0 | ✅ (실기기 확인 전) |
-| 6-4 | FastAPI 에이전트 서버 + Redis 큐 워커 | ⏳ |
+| 6-4 게이트웨이·큐 | `apps/gateway`(FastAPI): OpenAI 호환 LLM 게이트웨이 + Redis 큐 대화 요약 워커, desktop은 설정으로 켬(기본 꺼짐) | ✅ (10-24) |
 | 6-5 | Docker 이미지 → ghcr.io, VM docker compose | ⏳ |
 
 **CI로만 드러난 문제**
@@ -203,6 +203,26 @@ OpenAI 호환 Chat Completions (SSE 스트리밍) → Gemini / Ollama
 - 설치 파일 이름의 공백이 GitHub 업로드 때 점으로 바뀌어 `latest.yml`과 어긋남 → `Arcana-Setup-<버전>.exe`로 고정
 
 **테스트 (전부 통과)**: desktop 89, server 65, game-core 5, shared 2, agent 106
+
+#### 6-4 FastAPI 게이트웨이 + Redis 큐 요약 워커 (10-24)
+
+**구조 결정(사용자)**: 게임 상태와 tool은 desktop 로컬 DB에 있어서, 서버가 에이전트 루프를 돌리면 tool을 부를 때마다 desktop과 왕복해야 함 → 에이전트 루프는 main에 그대로 두고 FastAPI는 **LLM 게이트웨이**로. 큐 작업은 D4에서 응답 지연·무료 한도 때문에 뺐던 **LLM 대화 요약**.
+
+```
+desktop main (에이전트 루프·tool) ──OpenAI 호환──▶ gateway(FastAPI) ──▶ Gemini / Ollama
+        │  밀려난 대화 턴                              │ 공급자 키는 서버 환경변수에만
+        └──POST /v1/jobs/summary──▶ Redis 대기 목록 ──BLMOVE──▶ 워커 ──▶ Gemini
+           GET /v1/jobs/:id ◀── 결과(TTL 1시간, 입력 대화는 삭제)
+```
+
+- 게이트웨이: `/v1/chat/completions`(SSE 그대로 전달), `/v1/models`, 게이트웨이 토큰 인증(desktop은 Gemini 키 대신 이 토큰만), 요청마다 JSON 로그 한 줄(모델·토큰·첫 토큰·전체 시간·상태, 원문 없음), 429 등 공급자 상태 그대로 → desktop의 기존 재시도·폴백이 그대로 동작
+- 큐: 워커가 `BLMOVE`로 대기 → 처리 중 목록으로 옮겨 가져가 처리 도중 죽어도 job이 남음. Redis가 없으면 job API만 503, 채팅 프록시는 그대로
+- desktop: `summary.enabled`(기본 꺼짐)일 때만. 응답은 job을 기다리지 않고, 결과가 오기 전·실패·60초 초과면 규칙 요약 유지. 한 번에 job 하나
+- 실측(에이전트 → 게이트웨이 → Gemini, 큐 → 워커): 4턴 대화에서 밀려난 1턴을 워커가 3.0초에 요약 → 4번째 요청에 `history=3턴(요약0+LLM)`, 이름·사료 준 일을 기억. **게이트웨이가 더하는 첫 토큰 지연 약 20~30ms**(클라이언트 3498ms / 게이트웨이 3472ms). 로그에 키·토큰 없음
+- 실행으로만 드러난 문제: redis-py 8 소켓 읽기 기본 시간 초과(5초)가 워커 `BLMOVE` 대기(5초)와 같아 빈 큐에서 워커가 죽음(fakeredis 테스트로는 안 잡힘) / 요약이 대화에 없는 "사냥 준비 중"을 지어냄 → 추측 금지 지시 / CI에서 스크립트 이름 `setup`이 pnpm 자체 명령 `pnpm setup`과 겹침 → `venv`로
+- 못 한 것: 게이트웨이 경유 Ollama 실호출(목록에는 나옴, VM이 느려 생략)
+
+**테스트 (전부 통과, CI 같음)**: desktop 89, server 65, game-core 5, shared 2, agent 130, gateway 72
 
 ---
 
@@ -221,6 +241,9 @@ OpenAI 호환 Chat Completions (SSE 스트리밍) → Gemini / Ollama
 | (D6) 릴리스 로그의 "packaging" 두 줄을 로그 형식 탓으로 넘김 | 실제로는 빌드가 두 번 돌던 것 — publish 설정 뒤 실패로 드러나 원인(cmd의 `^` 처리) 수정 |
 | (D6) wine 실행 실패를 wine-Electron 비호환으로 단정 | VM에 X 서버가 없음을 확인하고 정정, 실행 확인은 Windows 호스트에서 |
 | (D3) 도우미 탭 첫 화면에서 마크다운 `**`가 그대로 보이고, 꺼진 버튼이 눌리는 것처럼 보임 | 테스트는 통과했지만 스크린샷으로 발견 → 시스템 프롬프트에 평문 지시, 꺼진 버튼 흐리게 |
+| (6-4) 워커 대기 시간을 redis-py 8 기본 소켓 시간 초과와 같은 5초로 둠 | 실제 Redis로 띄우자 빈 큐에서 워커가 죽어 발견 → 회귀 테스트 후 소켓 시간 초과를 대기+5초로, 루프는 RedisError 전체에 버팀 |
+| (6-4) 스트림을 `aiter_raw`로 넘기면서 `content-encoding`을 빼 압축 응답이 깨질 수 있었음 | 테스트 실패 원인을 보다가 발견 → `aiter_bytes` |
+| (6-4) 스크립트 이름을 `setup`으로 지어 CI에서 pnpm 자체 명령이 실행됨(로컬은 `pnpm run setup`이라 안 드러남) | CI 실패 로그로 발견 → `venv`로 바꾸고 `run`을 붙여 호출 |
 
 교훈: 커밋 명령은 반드시 `&&`로 잇고 테스트 종료 코드를 확인한 뒤에만 커밋한다.
 외부 API는 "응답이 왔다"가 아니라 "기대한 형식인지"까지 확인한다. 화면은 스크린샷으로 직접 본다.
@@ -230,8 +253,7 @@ OpenAI 호환 Chat Completions (SSE 스트리밍) → Gemini / Ollama
 ## 5. 다음 할 일 — D6 이어서
 
 - ~~`win-client-v0.3.0` 태그 push → Releases 확인~~ (10-24 완료) → **Windows에서 설치·실행 (D6 완료 기준)** → `0.3.1`로 자동 업데이트 확인
-- 6-4 FastAPI 에이전트 서버 + Redis 큐 (main 프로세스 에이전트 규칙과의 관계 결정 필요)
-- 6-5 Docker 이미지 → ghcr.io, VM docker compose
+- 6-5 서버·게이트웨이·워커·Redis Docker 이미지 → ghcr.io, VM docker compose (Ollama 주소는 `ARCANA_GATEWAY_CONFIG` 덮어쓰기로)
 - D7 README에 D5 비교 표 옮기기
 - (선택) VM에 AVX2를 노출하면 작은 모델 재측정 (잡담 Ollama 포함 비교)
 
@@ -252,6 +274,7 @@ OpenAI 호환 Chat Completions (SSE 스트리밍) → Gemini / Ollama
 | 서버 DB | `apps/server/data/arcana-server.db` (루트 `data/`에서 이동, 삭제 없음) |
 | 전체 테스트 | `pnpm test` |
 | AI 에이전트 키 | 환경변수 `GEMINI_API_KEY` 또는 `~/.config/arcana/agent-secrets.json`의 `geminiKey` (권한 600). 모델·공급자 바꾸기는 `~/.config/arcana/agent.json` |
+| 게이트웨이 | 처음 한 번 `pnpm --filter gateway run venv`, 실행 `pnpm --filter gateway start` / `pnpm --filter gateway worker` (환경변수 `ARCANA_GATEWAY_TOKEN`·`GEMINI_API_KEY`·`REDIS_URL`; 이 VM의 6379는 다른 프로젝트 Redis라 개발용은 6380 컨테이너 `arcana-redis-dev`). desktop에서 쓰려면 `agent.json`에 `summary.enabled`, 큰 모델 공급자 `gateway`, 비밀 파일 `gatewayToken` |
 | Windows 설치 파일 | `apps/desktop`에서 `WINEPREFIX=~/.wine64 WINEDEBUG=-all pnpm exec electron-builder --win --x64` → `apps/desktop/dist` |
 
 ---
@@ -260,6 +283,7 @@ OpenAI 호환 Chat Completions (SSE 스트리밍) → Gemini / Ollama
 
 - arcana는 개인 프로젝트 → "Electron 기반 데스크톱 애플리케이션 개발(개인 프로젝트)"로 표기. 운영 경험은 실무 경력, Electron·AI 에이전트는 arcana로 나눠 보여주기
 - 예상 질문: contextIsolation·preload를 쓴 이유 / 투명 오버레이에서 클릭 통과와 펫 클릭 구분 / API 키 위치 / 라우팅 기준과 잘못 라우팅됐을 때 / 컨텍스트를 줄여도 품질이 유지되는지 확인한 방법 / 모노레포와 폴리레포 선택 기준
+- 6-4 이야깃거리: 게임 상태가 클라이언트에 있어 "에이전트 서버 분리" 대신 게이트웨이로 둔 이유(tool 왕복), 응답 경로에서 뺐던 LLM 요약을 큐로 옮겨 지연 0으로 되살린 것, BLMOVE로 처리 중 목록을 둔 이유, 게이트웨이 오버헤드를 클라이언트·서버 첫 토큰 차이로 잰 방법
 - D5 이야깃거리: 같은 모델로 조건을 고정해 라우팅·컨텍스트 효과만 분리한 측정 설계, 품질을 "기대 행동 실행"으로 함께 확인, 평균이 아닌 중앙값을 쓴 이유
 - D4 이야깃거리: 상태를 미리 넣는 컨텍스트 선택이 토큰만이 아니라 단계 수(6→4)도 줄인 것, 작은 모델 지연의 원인을 캐시 유무 비교와 CPU 기능 확인으로 좁힌 과정, 오분류를 큰 모델 쪽으로 두는 설계
 - D3 이야깃거리: 종료된 API가 `200 OK`를 돌려줘 성공처럼 보였던 일, 가짜 응답 테스트로는 안 잡히던 Gemini 호환 버그 2건, 작은 모델 21분 실측으로 라우팅 기준을 정한 과정
