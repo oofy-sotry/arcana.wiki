@@ -21,7 +21,7 @@
 | D4 | 모델 라우팅 + 컨텍스트 선택 | ✅ 완료 (2026-10-23) |
 | D5 | 비용·지연 기록, 전후 비교 측정 | ✅ 완료 (2026-10-23) |
 | D6 | GitHub Actions 배포 + FastAPI·Redis 큐·자동 업데이트, AWS 대신 ghcr.io + docker compose | 🔄 6-1~6-5 완료 (Windows 실기기 확인 남음) |
-| D7 | README 완성, 데모 GIF, ai-log 정리 | ⏳ |
+| D7 | README 완성, 데모 GIF, ai-log 정리 | 🔄 README 완료(10-24), 데모 GIF 남음 |
 
 **하지 않을 것:** 게임 콘텐츠(스토리·몬스터·맵) 추가, 기존 코드 전체 TypeScript 전환.
 
@@ -286,7 +286,7 @@ desktop main (에이전트 루프·tool) ──OpenAI 호환──▶ gateway(Fa
 
 - ~~`win-client-v0.3.0` 태그 push → Releases 확인~~ (10-24 완료) → **Windows에서 설치·실행 (D6 완료 기준)** → `0.3.1`로 자동 업데이트 확인
 - 나중에: Windows 클라이언트가 게이트웨이 쓰기(`GATEWAY_BIND=0.0.0.0`, VirtualBox 포워딩 8000, 클라이언트 `agent.json`) / 게이트웨이 경유 Ollama(`OLLAMA_HOST=0.0.0.0`, sudo)
-- D7 README에 D5 비교 표 옮기기
+- D7 남은 것: 데모 GIF 2개(돌아다니는 펫, 에이전트 실행) — 이 VM은 GUI가 없어 Windows 호스트에서 녹화. README는 완료(한눈에 보기·구조 그림·에이전트 설계·D5 측정 표·게이트웨이·배포·CI/CD·트러블슈팅 11건·한계)
 - (선택) VM에 AVX2를 노출하면 작은 모델 재측정 (잡담 Ollama 포함 비교)
 
 **남은 정리 거리**
